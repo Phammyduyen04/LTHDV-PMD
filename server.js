@@ -4,11 +4,13 @@ const bodyParser = require('body-parser');//body-parser makes it easier to deal 
 const dotenv = require('dotenv').config();//indicates we would be using .env
 const morgan = require('morgan');//this logs requests so you can easily troubleshoot
 const connectMongo = require('./server/database/connect');//requires connect.js file
+
 const PORT = process.env.PORT || 3100; //uses either what's in our env or 3100 as our port (you can use any unused port)
 
 
 app.set('view engine', 'ejs');//Put before app.use, etc. Lets us use EJS for views
 //use body-parser to parse requests
+app.use(express.json());   
 app.use(bodyParser.urlencoded({extended:true}));
 //indicates which is the folder where static files are served from
 app.use(express.static('assets'));
@@ -19,7 +21,19 @@ app.use(morgan('tiny'));
 connectMongo(); 
 
 //load the routes
+
 app.use('/',require('./server/routes/routes'));//Pulls the routes file whenever this is loaded
+
+// Catch 404 and forward to error handler
+app.use((req, res, next) => {
+	const err = new Error('Not Found');
+	err.status = 404;
+	next(err);
+});
+
+// Global error handler middleware
+const errorHandler = require('./server/middleware/errorHandler');
+app.use(errorHandler);
 
 
 app.listen(PORT, function() {//specifies port to listen on

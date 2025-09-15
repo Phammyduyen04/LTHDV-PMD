@@ -2,7 +2,9 @@ const express = require('express');// As in the server.js
 const route = express.Router(); //Allows us use express router in this file
 const services = require('../services/render');//uses the render.js file from services here
 
-const controller = require('../controller/controller');//uses the render.js file from services here
+
+const controller = require('../controller/controller');//uses the controller.js file
+const validateDrug = require('../middleware/validateDrug');
 
 
 route.get('/', services.home);
@@ -17,7 +19,7 @@ route.get('/update-drug', services.updateDrug);
 
 
 // API for CRUD operations
-route.post('/api/drugs', controller.create);
+route.post('/api/drugs', validateDrug, controller.create);
 route.get('/api/drugs', controller.find);
 route.put('/api/drugs/:id', controller.update);
 route.delete('/api/drugs/:id', controller.delete);

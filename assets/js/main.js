@@ -2,36 +2,65 @@ let url = location.host;//so it works locally and online
 
 $("table").rtResponsiveTables();//for the responsive tables plugin
 
-$("#add_drug").submit(function(event){//on a submit event on the element with id add_drug
-    alert($("#name").val() + " sent successfully!");//alert this in the browser
-})
+$("#add_drug").submit(function(event) {
+    event.preventDefault(); // ngăn reload mặc định
+
+    var unindexed_array = $(this).serializeArray();
+    var data = {};
+
+    $.map(unindexed_array, function(n, i){
+        data[n['name']] = n['value'];
+    });
+
+    var request = {
+        "url": `http://${url}/api/drugs`,
+        "method": "POST",
+        "data": data
+    };
+
+    $.ajax(request)
+        .done(function(response) {
+            alert("Drug added successfully!");
+            window.location.href = "/manage"; // chuyển về trang quản lý
+        })
+        .fail(function(xhr) {
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                alert("Error: " + xhr.responseJSON.message);
+            } else {
+                alert("Error: Unable to add drug.");
+            }
+        });
+});
 
 
+$("#update_drug").submit(function(event) {
+  event.preventDefault();
 
-$("#update_drug").submit(function(event){// on clicking submit
-    event.preventDefault();//prevent default submit behaviour
+  var unindexed_array = $(this).serializeArray();
+  var data = {};
+  $.map(unindexed_array, function(n) { data[n['name']] = n['value']; });
 
-    //var unindexed_array = $("#update_drug");
-    var unindexed_array = $(this).serializeArray();//grab data from form
-    var data = {}
+  var id = data.id; // lấy từ hidden input
 
-    $.map(unindexed_array, function(n, i){//assign keys and values from form data
-        data[n['name']] = n['value']
+  var request = {
+    url: `http://${url}/api/drugs/${id}`,
+    method: "PUT",
+    data: data
+  };
+
+  $.ajax(request)
+    .done(function(response) {
+      alert("Drug updated successfully!");
+      window.location.href = "/manage";
     })
-
-
-    var request = {//use a put API request to use data from above to replace what's on database
-    "url" : `https://${url}/api/drugs/${data.id}`,
-    "method" : "PUT",
-    "data" : data
-}
-
-$.ajax(request).done(function(response){
-    alert(data.name + " Updated Successfully!");
-		window.location.href = "/manage";//redirects to index after alert is closed
-    })
-
-})
+    .fail(function(xhr) {
+      if (xhr.responseJSON && xhr.responseJSON.message) {
+        alert("Error: " + xhr.responseJSON.message);
+      } else {
+        alert("Error: Unable to update drug.");
+      }
+    });
+});
 
 if(window.location.pathname == "/manage"){//since items are listed on manage
     $ondelete = $("table tbody td a.delete"); //select the anchor with class delete
@@ -39,7 +68,7 @@ if(window.location.pathname == "/manage"){//since items are listed on manage
         let id = $(this).attr("data-id") // pick the value from the data-id
 
         let request = {//save API request in variable
-            "url" : `https://${url}/api/drugs/${id}`,
+            "url" : `http://${url}/api/drugs/${id}`,
             "method" : "DELETE"
         }
 
@@ -53,14 +82,54 @@ if(window.location.pathname == "/manage"){//since items are listed on manage
     })
 }
 
-if(window.location.pathname == "/purchase"){
-//$("#purchase_table").hide();
+if (window.location.pathname == "/purchase") {
+    $("#purchase_table").hide();
 
-$("#drug_days").submit(function(event){//on a submit event on the element with id add_drug
-    event.preventDefault();//prevent default submit behaviour
-    $("#purchase_table").show();
-    days = +$("#days").val();
-    alert("Drugs for " + days + " days!");//alert this in the browser
-})
+    $("#drug_days").submit(function (event) {
+        event.preventDefault();
+        $("#purchase_table").show();
 
+        let days = +$("#days").val();
+
+        if (isNaN(days) || days <= 0) {
+            alert("Vui lòng nhập số ngày hợp lệ!");
+            return;
+        }
+
+        // Gọi API lấy danh sách thuốc
+        $.get(`http://${url}/api/drugs`, function (drugs) {
+            let rows = "";
+
+            drugs.forEach((drug, index) => {
+                let pillsPerDay = 0;
+
+                // Nếu dosage là chuỗi có dạng "2-morning,1-afternoon,1-night"
+                if (typeof drug.dosage === "string") {
+                    let matches = drug.dosage.match(/\d+/g); // lấy tất cả số trong chuỗi
+                    if (matches) {
+                        pillsPerDay = matches.map(Number).reduce((a, b) => a + b, 0);
+                    }
+                } else {
+                    // Nếu dosage là số
+                    pillsPerDay = parseInt(drug.dosage) || 0;
+                }
+
+                let totalPills = days * pillsPerDay;
+                let cards = Math.ceil(totalPills / 10);  // 1 card = 10 viên
+                let packs = Math.ceil(cards / 10);       // 1 pack = 10 cards
+
+                rows += `
+                    <tr>
+                        <td>${index + 1}</td>   <!-- ID theo thứ tự -->
+                        <td>${drug.name}</td>   <!-- Tên thuốc -->
+                        <td>${cards}</td>
+                        <td>${packs}</td>
+                    </tr>
+                `;
+            });
+
+            $("#purchase_table tbody").html(rows);
+        });
+    });
 }
+
